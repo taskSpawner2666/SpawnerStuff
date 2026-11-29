@@ -77,7 +77,7 @@ AnimPlayer.__newindex = function(self, key, value)
 end
 
 AnimPlayer.ClassName = 'Animator'
-AnimPlayer.Version = 3.95
+AnimPlayer.Version = 4.0
 
 local Signal = Signal
 local Maid = Maid
