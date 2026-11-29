@@ -234,7 +234,7 @@ local function disableDefaultAnimations(self)
 	TransformIdentity(self)
 
 	for _, v in ipairs(Animator:GetPlayingAnimationTracks()) do
-		v:Stop()
+		v:Stop(0)
 	end
 
 	Animate.Disabled = true
