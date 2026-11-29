@@ -36,8 +36,8 @@ local HUM = CHAR:WaitForChild('Humanoid');
 --}
 
 --// INSTANCES {
-local hint = Instance.new("Hint", workspace)
-hint.Text = "somethings evil will happen.. would u believe it?"
+local hint = Instance.new("Hint", workspace);
+hint.Text = "somethings evil will happen.. would u believe it?";
 
 local sound50 = Instance.new('Sound', SS);
 sound50.Name = 'Emote';
