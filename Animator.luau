@@ -284,8 +284,13 @@ function AnimPlayer.new(charRig, anim)
 
 	self.SavedC0 = {}
 	for _, m in pairs(self.Motors) do
-		self.SavedC0[m] = m.C0
+		if not m:GetAttribute("Animator_OriginalC0") then
+			m:SetAttribute("Animator_OriginalC0", m.C0)
+		end
+		
+		self.SavedC0[m] = m:GetAttribute("Animator_OriginalC0")
 	end
+
 
 	local humanoid = self.Character:FindFirstChild('Humanoid')
 	if humanoid then
