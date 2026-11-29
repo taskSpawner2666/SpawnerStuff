@@ -222,37 +222,40 @@ local function TransformIdentity(self)
 end
 
 local function disableDefaultAnimations(self)
-	local Animate = self.Character:FindFirstChild('Animate')
-	if not Animate or not Animate:IsA('LocalScript') then return end
-
-	local Humanoid = self.Character:FindFirstChild('Humanoid')
-	if not Humanoid then return end
-
-	local Animator = Humanoid:FindFirstChild('Animator')
-	if not Animator then return end
-
-	TransformIdentity(self)
-
-	for _, v in ipairs(Animator:GetPlayingAnimationTracks()) do
-		v:Stop(0)
+	local animateScript = self.Character:FindFirstChild("Animate")
+	if animateScript then
+		animateScript.Enabled = false
 	end
 
-	Animate.Disabled = true
-	Animator:Destroy()
+	local nativeAnimator = self.Character:FindFirstChildOfClass("Humanoid") and self.Character.Humanoid:FindFirstChildOfClass("Animator")
+	if nativeAnimator then
+		for _, track in pairs(nativeAnimator:GetPlayingAnimationTracks()) do
+			track:Stop(0)
+		end
+
+		if self._maid then
+			self._maid.DefaultAnimBlocker = nativeAnimator.AnimationPlayed:Connect(function(track)
+				if track.Name ~= "CustomAnimatorTrack" then 
+					track:Stop(0)
+				end
+			end)
+		end
+	end
 end
+
 
 local function enableDefaultAnimations(self)
-	local Animate = self.Character:FindFirstChild('Animate')
-	if not Animate or not Animate:IsA('LocalScript') then return end
+	if self._maid and self._maid.DefaultAnimBlocker then
+		self._maid.DefaultAnimBlocker:Disconnect()
+		self._maid.DefaultAnimBlocker = nil
+	end
 
-	local Humanoid = self.Character:FindFirstChild('Humanoid')
-	if not Humanoid then return end
-
-	local Animator = Humanoid:FindFirstChild('Animator')
-	if not Animator then Instance.new('Animator', Humanoid) end
-
-	Animate.Disabled = false
+	local animateScript = self.Character:FindFirstChild("Animate")
+	if animateScript then
+		animateScript.Enabled = true
+	end
 end
+
 
 function AnimPlayer.new(charRig, anim)
 	if typeof(charRig) ~= 'Instance' or not charRig:IsA('Model') then error('[ERROR]: Invalid #1 argument (not a model)') end
