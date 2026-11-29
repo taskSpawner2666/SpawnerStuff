@@ -25,6 +25,7 @@ local SS = game:GetService('SoundService');
 local SG = game:GetService('StarterGui');
 local PLRS = game:GetService('Players');
 local TS = game:GetService('TweenService');
+local RS = game:GetService("RunService");
 --}
 
 --// LOCAL {
@@ -35,6 +36,9 @@ local HUM = CHAR:WaitForChild('Humanoid');
 --}
 
 --// INSTANCES {
+local hint = Instance.new("Hint", workspace)
+hint.Text = "somethings evil will happen.. would u believe it?"
+
 local sound50 = Instance.new('Sound', SS);
 sound50.Name = 'Emote';
 sound50.Volume = 2;
@@ -46,11 +50,19 @@ deathSound.Volume = 3;
 
 local ost3 = Instance.new('Sound', SS);
 ost3.Name = 'Background';
+ost3.Volume = 2.1
 
 local bgui = Instance.new('BillboardGui', CHAR.Head);
+bgui.Name = "EvilStickers";
 bgui.AlwaysOnTop = true;
 bgui.StudsOffset = Vector3.new(0, 0.4, 0);
 bgui.Size = UDim2.fromScale(1, 1);
+
+local outline = Instance.new("Highlight", CHAR);
+outline.Name = "EvilHighlight";
+outline.OutlineColor = Color3.fromRGB(0, 0, 0);
+outline.FillTransparency = 1;
+outline.DepthMode = Enum.HighlightDepthMode.Occluded;
 --}
 
 --// VALUES {
@@ -60,13 +72,17 @@ local page = 1;
 local MAX_PAGES = 5;
 local currentanim = nil;
 local lastKey = nil;
+local movementAnim = nil;
 local currentPage;
 local EFFECTENDED;
 local INPUTCONNECT;
+local RAINBOWCONNECT;
 local OSTENDED;
 local sticker23;
 local anim50;
 local emote;
+local currentMovementState = "Idle";
+local MOVEMENT_CONNECTS = {};
 --}
 
 --// METATABLES {
@@ -144,6 +160,14 @@ local STICKERS = {
 	['o'] = {sound = 'Evil Effects/ah_shwga-effect.mp3', image = 14979876817}, ['z'] = {sound = 'Evil Effects/burenyuu-effect.mp3', image = 9758741504},
 	['p'] = {sound = 'Evil Effects/wtf_boom-effect.mp3', image = 5178174483}, ['x'] = {sound = 'Evil Effects/polyester-effect.mp3', image = 127092847754218},
 }
+
+local Custom_MOVEMENT_ANIMS = {
+	["Idle"] = "silly_idle-packAnimation.luau",
+	["Walk"] = "silly_walk-packAnimation.luau",
+	["Jump"] = "silly_jump-packAnimation.luau",
+	["Fall"] = "silly_fall-packAnimation.luau",
+	["Sit"]  = "classic_sit-packAnimation.luau"
+}
 --}
 
 --// LOCAL FUNCTIONS {
@@ -182,6 +206,36 @@ local function HTTP_REQUEST(id, rep, write)
     end
 end
 
+local function playMovementAnim(stateName)
+	if dancing then return end 
+	if currentMovementState == stateName and movementAnim then return end
+	
+	currentMovementState = stateName
+	
+	if movementAnim then
+		movementAnim:Stop(true)
+		if movementAnim.Destroy then movementAnim:Destroy() end
+		movementAnim = nil
+	end
+	
+	local animFile = Custom_MOVEMENT_ANIMS[stateName]
+	if not animFile then return end
+	
+	local animTable = HTTP_REQUEST(animFile, "AnimTables", false)
+	if animTable then
+		movementAnim = Animator.new(CHAR, animTable)
+		movementAnim.Looped = (stateName == "Idle" or stateName == "Walk" or stateName == "Fall" or stateName == "Sit")
+		
+		if stateName == "Walk" then
+			movementAnim.Speed = HUM.WalkSpeed / 16
+		else
+			movementAnim.Speed = 1
+		end
+		
+		movementAnim:Play()
+	end
+end
+
 local function chooseOst()
     local choice = math.random(1, 3)
     if choice == 1 then return HTTP_REQUEST('Evil Musics/diginova-ost.mp3', 'Musics', true)
@@ -199,13 +253,43 @@ local function randomDeathSOUND()
 	end
 end
 
+local function startRainbowHighlight()
+	if RAINBOWCONNECT then 
+		RAINBOWCONNECT:Disconnect() 
+		RAINBOWCONNECT = nil 
+	end
+
+	local hue = 0
+	RAINBOWCONNECT = RS.Heartbeat:Connect(function(dt)
+		hue = (hue + (dt * 0.1)) % 1 
+		
+		local rainbowColor = Color3.fromHSV(hue, 1, 1)
+		outline.FillColor = rainbowColor
+		outline.OutlineColor = rainbowColor
+	end)
+end
+
+local function stopRainbowHighlight()
+	if RAINBOWCONNECT then
+		RAINBOWCONNECT:Disconnect()
+		RAINBOWCONNECT = nil
+	end
+	
+	outline.OutlineColor = Color3.fromRGB(0, 0, 0)
+end
+
 local function playanim(anim, model, loop, speed)
+	if movementAnim then
+		movementAnim:Stop(true)
+		if movementAnim.Destroy then movementAnim:Destroy() end
+		movementAnim = nil
+	end
+
     loop = loop == nil and true or loop
     speed = speed or 1
 
     if currentanim then
         currentanim:Stop(true)
-        if currentanim.Destroy then currentanim:Destroy() end
         currentanim = nil
     end
 
@@ -216,6 +300,7 @@ local function playanim(anim, model, loop, speed)
 
     currentanim = newAnim
     dancing = true
+	startRainbowHighlight()
 end
 
 local function spawnSticker(image, soundId)
@@ -247,17 +332,54 @@ end
 
 local function stopanim(resumeOst)
     if currentanim then
+		--currentanim.FadeTime = 0
         currentanim:Stop(true)
-        if currentanim.Destroy then currentanim:Destroy() end
         currentanim = nil
     end
 	
     sound50:Stop()
-    dancing = false
+	if HUM.WalkSpeed ~= 16 then HUM.WalkSpeed = 16 end
+	dancing = false
+	stopRainbowHighlight()
+
+	if HUM.MoveDirection.Magnitude > 0 then
+		playMovementAnim("Walk")
+	else
+		playMovementAnim("Idle")
+	end
+
 
     if resumeOst and ost3.IsPaused then
         ost3:Resume()
     end
+end
+
+local function initMovementHandler()
+	for _, conn in pairs(MOVEMENT_CONNECTS) do conn:Disconnect() end
+	table.clear(MOVEMENT_CONNECTS)
+	
+	table.insert(MOVEMENT_CONNECTS, HUM.Running:Connect(function(speed)
+		if speed > 0.75 then
+			playMovementAnim("Walk")
+			if movementAnim and currentMovementState == "Walk" then
+				movementAnim.Speed = speed / 16
+			end
+		else
+			playMovementAnim("Idle")
+		end
+	end))
+	
+	table.insert(MOVEMENT_CONNECTS, HUM.StateChanged:Connect(function(_, newState)
+		if newState == Enum.HumanoidStateType.Jumping then
+			playMovementAnim("Jump")
+		elseif newState == Enum.HumanoidStateType.Freefall then
+			playMovementAnim("Fall")
+		elseif newState == Enum.HumanoidStateType.Seated then
+			playMovementAnim("Sit")
+		end
+	end))
+	
+	playMovementAnim("Idle")
 end
 --}
 
@@ -506,11 +628,15 @@ HUM.Died:Connect(function()
 
 	deathSound.Ended:Once(function()
 		stopanim(false)
+		for _, conn in pairs(MOVEMENT_CONNECTS) do conn:Disconnect() end
+		if movementAnim then if movementAnim.Destroy then movementAnim:Destroy() end end
 		if sound50 then sound50:Destroy() end
 		if ost3 then ost3:Destroy() end
 		if bgui then bgui:Destroy() end
 		if INPUTCONNECT then INPUTCONNECT:Disconnect() INPUTCONNECT = nil end
 		if OSTENDED then OSTENDED:Disconnect() OSTENDED = nil end
+		if RAINBOWCONNECT then RAINBOWCONNECT:Disconnect() end
+		if outline then outline:Destroy() end
 
 		task.spawn(function()
 			for _,v in HEAD:GetChildren() do if v:IsA('Sound') and v.Name ~= "Death lol" then v:Destroy() end end
@@ -519,4 +645,6 @@ HUM.Died:Connect(function()
 
 	_G.EvilExperienceLoaded = nil
 end)
+
+initMovementHandler()
 --}
