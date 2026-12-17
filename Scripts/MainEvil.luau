@@ -445,9 +445,9 @@ INPUTCONNECT = UIS.InputBegan:Connect(function(input, gameProcessed)
 			if dancing and lastKey == k then stopanim(true) lastKey = nil return end
 			
 			local myToken = nextAnimToken()
-			local loadedMusic = HTTP_REQUEST(emote.music, "Musics", true)
-			local loadedAnim = HTTP_REQUEST(emote.anim, "AnimTables", false)
 			local selectedEmote = currentPage[k]
+			local loadedMusic = HTTP_REQUEST(selectedEmote.music, "Musics", true)
+			local loadedAnim = HTTP_REQUEST(selectedEmote.anim, "AnimTables", false)
 			
 			if myToken ~= animRequestToken then return end
 			
@@ -532,9 +532,9 @@ INPUTCONNECT = UIS.InputBegan:Connect(function(input, gameProcessed)
 			if dancing and lastKey == k then stopanim(true) lastKey = nil return end
 			
 			local myToken = nextAnimToken()
-			local loadedMusic = HTTP_REQUEST(emote.music, "Musics", true)
-			local loadedAnim = HTTP_REQUEST(emote.anim, "AnimTables", false)
 			local selectedEmote = currentPage[k]
+			local loadedMusic = HTTP_REQUEST(selectedEmote.music, "Musics", true)
+			local loadedAnim = HTTP_REQUEST(selectedEmote.anim, "AnimTables", false)
 			
 			if myToken ~= animRequestToken then return end
 			
@@ -619,9 +619,9 @@ INPUTCONNECT = UIS.InputBegan:Connect(function(input, gameProcessed)
 			if dancing and lastKey == k then stopanim(true) lastKey = nil return end
 			
 			local myToken = nextAnimToken()
-			local loadedMusic = HTTP_REQUEST(emote.music, "Musics", true)
-			local loadedAnim = HTTP_REQUEST(emote.anim, "AnimTables", false)
 			local selectedEmote = currentPage[k]
+			local loadedMusic = HTTP_REQUEST(selectedEmote.music, "Musics", true)
+			local loadedAnim = HTTP_REQUEST(selectedEmote.anim, "AnimTables", false)
 			
 			if myToken ~= animRequestToken then return end
 			
