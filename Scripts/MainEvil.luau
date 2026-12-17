@@ -69,6 +69,7 @@ outline.DepthMode = Enum.HighlightDepthMode.Occluded;
 local dancing = false;
 local return_stickers = false;
 local page = 1;
+local animRequestToken = 0;
 local MAX_PAGES = 5;
 local currentanim = nil;
 local lastKey = nil;
@@ -168,66 +169,117 @@ local Custom_MOVEMENT_ANIMS = {
 	["Fall"] = "silly_fall-packAnimation.luau",
 	["Sit"]  = "classic_sit-packAnimation.luau"
 }
+
+local animCache = {}
 --}
 
 --// LOCAL FUNCTIONS {
+local function nextAnimToken()
+	animRequestToken += 1
+	return animRequestToken
+end
+
 local function HTTP_REQUEST(id, rep, write)
-    local name = id:gsub('Evil Musics/', ''):gsub('Evil Effects/', '')
+	local name = id:gsub("Evil Musics/", ""):gsub("Evil Effects/", "")
 
-    if write then
-        if writefile and isfile and not isfile(id) then
-            local url = 'https://github.com/taskSpawner2666/SpawnerStuff/raw/refs/heads/main/'.. rep.. "/".. name
-            local success, body = pcall(function() return game:HttpGet(url) end)
-            
-            if success and body then
-                writefile(id, body)
+	if write then
+		if writefile and isfile and not isfile(id) then
+			local url = "https://github.com/taskSpawner2666/SpawnerStuff/raw/refs/heads/main/" .. rep .. "/" .. name
+			local success, body = pcall(function()
+				return game:HttpGet(url)
+			end)
+
+			if success and body then
+				writefile(id, body)
 				print(url)
-            else
-                warn('Failed to load music: ' .. url)
-                return nil
-            end
-        end
+			else
+				warn("Failed to load music: " .. url)
+				return nil
+			end
+		end
 
-        if getcustomasset then return getcustomasset(id)
-        elseif getsynasset then return getsynasset(id)
-        else warn('Expected `getcustomasset` global function. Incompatible executor.') return nil
-        end
-    else
-        local url = 'https://raw.githubusercontent.com/taskSpawner2666/SpawnerStuff/refs/heads/main/'.. rep.. "/".. name
-        local success, body = pcall(function() return game:HttpGet(url) end)
-        
-        if success and body then
-            local loaded = loadstring(body)
-            if loaded then return loaded() end
-        end
-        
-        warn('Failed to load animation: ' .. url)
-        return nil
-    end
+		if getcustomasset then
+			return getcustomasset(id)
+		elseif getsynasset then
+			return getsynasset(id)
+		else
+			warn("Expected `getcustomasset` global function. Incompatible executor.")
+			return nil
+		end
+	else
+		if animCache[name] then
+			return animCache[name]
+		end
+
+		local url = "https://raw.githubusercontent.com/taskSpawner2666/SpawnerStuff/refs/heads/main/" .. rep .. "/" .. name
+		local success, body = pcall(function()
+			return game:HttpGet(url)
+		end)
+
+		if success and body then
+			local okLoad, chunk = pcall(loadstring, body)
+			if okLoad and type(chunk) == "function" then
+				local okRun, result = pcall(chunk)
+				if okRun and type(result) == "table" then
+					animCache[name] = result
+					return result
+				end
+			end
+		end
+
+		warn("Failed to load animation: " .. url)
+		return nil
+	end
+end
+
+local function preloadMovementAnims()
+	task.spawn(function()
+		for _, animFile in pairs(Custom_MOVEMENT_ANIMS) do
+			HTTP_REQUEST(animFile, "AnimTables", false)
+		end
+	end)
+end
+
+local function destroyAnimInstance(animInst)
+	if animInst then
+		pcall(function()
+			animInst:Stop(true)
+		end)
+		if animInst.Destroy then
+			pcall(function()
+				animInst:Destroy()
+			end)
+		end
+	end
 end
 
 local function playMovementAnim(stateName)
-	if dancing then return end 
+	if dancing then return end
 	if currentMovementState == stateName and movementAnim then return end
-	
-	currentMovementState = stateName
-	
-	if movementAnim then
-		movementAnim:Stop(true)
-		if movementAnim.Destroy then movementAnim:Destroy() end
-		movementAnim = nil
-	end
-	
+
 	local animFile = Custom_MOVEMENT_ANIMS[stateName]
 	if not animFile then return end
-	
-	local animTable = HTTP_REQUEST(animFile, "AnimTables", false)
-	if animTable then
-		movementAnim = Animator.new(CHAR, animTable)
-		movementAnim.Looped = (stateName == "Idle" or stateName == "Walk" or stateName == "Fall" or stateName == "Sit")
-		
-		movementAnim:Play()
+
+	local myToken = nextAnimToken()
+	currentMovementState = stateName
+
+	local animTable = animCache[animFile] or HTTP_REQUEST(animFile, "AnimTables", false)
+
+	if myToken ~= animRequestToken or dancing or currentMovementState ~= stateName then
+		return
 	end
+
+	if not animTable then return end
+
+	destroyAnimInstance(movementAnim)
+	movementAnim = nil
+
+	local newAnim = Animator.new(CHAR, animTable)
+	newAnim.Looped = (stateName == "Idle" or stateName == "Walk" or stateName == "Fall" or stateName == "Sit")
+	newAnim.Speed = (stateName == "Walk") and (HUM.WalkSpeed / 16) or 1
+	newAnim:Play()
+
+	movementAnim = newAnim
 end
 
 local function chooseOst()
@@ -273,27 +325,24 @@ local function stopRainbowHighlight()
 end
 
 local function playanim(anim, model, loop, speed)
-	if movementAnim then
-		movementAnim:Stop(true)
-		if movementAnim.Destroy then movementAnim:Destroy() end
-		movementAnim = nil
-	end
+	nextAnimToken()
+	destroyAnimInstance(movementAnim)
+	movementAnim = nil
 
-    loop = loop == nil and true or loop
-    speed = speed or 1
+	loop = (loop == nil) and true or loop
+	speed = speed or 1
 
-    if currentanim then
-        currentanim:Stop(true)
-        currentanim = nil
-    end
+	destroyAnimInstance(currentanim)
+	currentanim = nil
 
-    local newAnim = Animator.new(model, anim)
-    newAnim.Looped = loop
-    newAnim.Speed = speed
-    newAnim:Play()
+	local targetModel = model or CHAR
+	local newAnim = Animator.new(targetModel, anim)
+	newAnim.Looped = loop
+	newAnim.Speed = speed
+	newAnim:Play()
 
-    currentanim = newAnim
-    dancing = true
+	currentanim = newAnim
+	dancing = true
 	startRainbowHighlight()
 end
 
@@ -325,15 +374,14 @@ local function spawnSticker(image, soundId)
 end
 
 local function stopanim(resumeOst)
-    if currentanim then
-		--currentanim.FadeTime = 0
-        currentanim:Stop(true)
-        currentanim = nil
-    end
-	
-    sound50:Stop()
+	nextAnimToken()
+	destroyAnimInstance(currentanim)
+	currentanim = nil
+
+	sound50:Stop()
 	if HUM.WalkSpeed ~= 16 then HUM.WalkSpeed = 16 end
 	dancing = false
+	currentMovementState = ""
 	stopRainbowHighlight()
 
 	if HUM.MoveDirection.Magnitude > 0 then
@@ -342,10 +390,9 @@ local function stopanim(resumeOst)
 		playMovementAnim("Idle")
 	end
 
-
-    if resumeOst and ost3.IsPaused then
-        ost3:Resume()
-    end
+	if resumeOst and ost3.IsPaused then
+		ost3:Resume()
+	end
 end
 
 local function initMovementHandler()
@@ -396,20 +443,26 @@ INPUTCONNECT = UIS.InputBegan:Connect(function(input, gameProcessed)
 		currentPage = EMOTES_PAGES[page]
 		if currentPage[k] then
 			if dancing and lastKey == k then stopanim(true) lastKey = nil return end
-			lastKey = k
-			stopanim(false)
-			ost3:Pause()
 			
-			emote = currentPage[k]
-			sound50.SoundId = HTTP_REQUEST(emote.music, 'Musics', true)
-			anim50 = HTTP_REQUEST(emote.anim, 'AnimTables', false)
+			local myToken = nextAnimToken()
+			local loadedMusic = HTTP_REQUEST(emote.music, "Musics", true)
+			local loadedAnim = HTTP_REQUEST(emote.anim, "AnimTables", false)
+			local selectedEmote = currentPage[k]
 			
-			if sound50.SoundId and anim50 then
+			if myToken ~= animRequestToken then return end
+			
+			if loadedMusic and loadedAnim then
+				lastKey = k
+				emote = selectedEmote
+				stopanim(false)
+				ost3:Pause()
+				
+				sound50.SoundId = loadedMusic
+				anim50 = loadedAnim
 				sound50:Play()
 				playanim(anim50, CHAR)
 			end
 		end
-	
 	elseif page == 2 then
 		currentPage = EMOTES_PAGES[page]
 		if k == 'one' then
@@ -477,15 +530,22 @@ INPUTCONNECT = UIS.InputBegan:Connect(function(input, gameProcessed)
 		currentPage = EMOTES_PAGES[page]
 		if currentPage[k] then
 			if dancing and lastKey == k then stopanim(true) lastKey = nil return end
-			lastKey = k
-			stopanim(false)
-			ost3:Pause()
 			
-			emote = currentPage[k]
-			sound50.SoundId = HTTP_REQUEST(emote.music, 'Musics', true)
-			anim50 = HTTP_REQUEST(emote.anim, 'AnimTables', false)
+			local myToken = nextAnimToken()
+			local loadedMusic = HTTP_REQUEST(emote.music, "Musics", true)
+			local loadedAnim = HTTP_REQUEST(emote.anim, "AnimTables", false)
+			local selectedEmote = currentPage[k]
 			
-			if sound50.SoundId and anim50 then
+			if myToken ~= animRequestToken then return end
+			
+			if loadedMusic and loadedAnim then
+				lastKey = k
+				emote = selectedEmote
+				stopanim(false)
+				ost3:Pause()
+				
+				sound50.SoundId = loadedMusic
+				anim50 = loadedAnim
 				sound50:Play()
 				playanim(anim50, CHAR)
 			end
@@ -557,15 +617,22 @@ INPUTCONNECT = UIS.InputBegan:Connect(function(input, gameProcessed)
 		currentPage = EMOTES_PAGES[page]
 		if currentPage[k] then
 			if dancing and lastKey == k then stopanim(true) lastKey = nil return end
-			lastKey = k
-			stopanim(false)
-			ost3:Pause()
 			
-			emote = currentPage[k]
-			sound50.SoundId = HTTP_REQUEST(emote.music, 'Musics', true)
-			anim50 = HTTP_REQUEST(emote.anim, 'AnimTables', false)
+			local myToken = nextAnimToken()
+			local loadedMusic = HTTP_REQUEST(emote.music, "Musics", true)
+			local loadedAnim = HTTP_REQUEST(emote.anim, "AnimTables", false)
+			local selectedEmote = currentPage[k]
 			
-			if sound50.SoundId and anim50 then
+			if myToken ~= animRequestToken then return end
+			
+			if loadedMusic and loadedAnim then
+				lastKey = k
+				emote = selectedEmote
+				stopanim(false)
+				ost3:Pause()
+				
+				sound50.SoundId = loadedMusic
+				anim50 = loadedAnim
 				sound50:Play()
 				playanim(anim50, CHAR)
 			end
@@ -620,7 +687,7 @@ HUM.Died:Connect(function()
 	deathSound.SoundId = randomDeathSOUND()
 	deathSound:Play()
 
-	stopanim(false)
+    stopanim(false)
 	for _, conn in pairs(MOVEMENT_CONNECTS) do conn:Disconnect() end
 	if movementAnim then if movementAnim.Destroy then movementAnim:Destroy() end end
 	if sound50 then sound50:Destroy() end
@@ -638,5 +705,5 @@ HUM.Died:Connect(function()
 	_G.EvilExperienceLoaded = nil
 end)
 
-initMovementHandler()
+initMovementHandler() preloadMovementAnims()
 --}
