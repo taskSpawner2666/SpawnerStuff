@@ -226,10 +226,6 @@ local function playMovementAnim(stateName)
 		movementAnim = Animator.new(CHAR, animTable)
 		movementAnim.Looped = (stateName == "Idle" or stateName == "Walk" or stateName == "Fall" or stateName == "Sit")
 		
-		if stateName == "Walk" then
-			movementAnim.Speed = 1 -- idk
-		end
-		
 		movementAnim:Play()
 	end
 end
@@ -624,21 +620,19 @@ HUM.Died:Connect(function()
 	deathSound.SoundId = randomDeathSOUND()
 	deathSound:Play()
 
-	deathSound.Ended:Once(function()
-		stopanim(false)
-		for _, conn in pairs(MOVEMENT_CONNECTS) do conn:Disconnect() end
-		if movementAnim then if movementAnim.Destroy then movementAnim:Destroy() end end
-		if sound50 then sound50:Destroy() end
-		if ost3 then ost3:Destroy() end
-		if bgui then bgui:Destroy() end
-		if INPUTCONNECT then INPUTCONNECT:Disconnect() INPUTCONNECT = nil end
-		if OSTENDED then OSTENDED:Disconnect() OSTENDED = nil end
-		if RAINBOWCONNECT then RAINBOWCONNECT:Disconnect() end
-		if outline then outline:Destroy() end
+	stopanim(false)
+	for _, conn in pairs(MOVEMENT_CONNECTS) do conn:Disconnect() end
+	if movementAnim then if movementAnim.Destroy then movementAnim:Destroy() end end
+	if sound50 then sound50:Destroy() end
+	if ost3 then ost3:Destroy() end
+	if bgui then bgui:Destroy() end
+	if INPUTCONNECT then INPUTCONNECT:Disconnect() INPUTCONNECT = nil end
+	if OSTENDED then OSTENDED:Disconnect() OSTENDED = nil end
+	if RAINBOWCONNECT then RAINBOWCONNECT:Disconnect() end
+	if outline then outline:Destroy() end
 
-		task.spawn(function()
-			for _,v in HEAD:GetChildren() do if v:IsA('Sound') and v.Name ~= "Death lol" then v:Destroy() end end
-		end)
+	task.spawn(function()
+		for _,v in HEAD:GetChildren() do if v:IsA('Sound') and v.Name ~= "Death lol" then v:Destroy() end end
 	end)
 
 	_G.EvilExperienceLoaded = nil
