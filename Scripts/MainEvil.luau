@@ -227,9 +227,7 @@ local function playMovementAnim(stateName)
 		movementAnim.Looped = (stateName == "Idle" or stateName == "Walk" or stateName == "Fall" or stateName == "Sit")
 		
 		if stateName == "Walk" then
-			movementAnim.Speed = HUM.WalkSpeed / 16
-		else
-			movementAnim.Speed = 1
+			movementAnim.Speed = 1 -- idk
 		end
 		
 		movementAnim:Play()
